@@ -1,0 +1,264 @@
+//@version=6
+indicator(
+    title = "Falcon AI Smart Money Suite",
+    shorttitle = "Falcon AI",
+    overlay = true,
+    max_labels_count = 500,
+    max_boxes_count = 500,
+    max_lines_count = 500
+)
+
+//======================================================
+// FALCON AI SMART MONEY SUITE
+// Version : 0.1.0 Alpha
+// Author  : Muhammad Fadhilullah & ChatGPT
+//======================================================
+
+//======================================================
+// INPUT SECTION
+//======================================================
+
+//======================================================
+// GENERAL SETTINGS
+//======================================================
+
+groupGeneral = "⚙️ General Settings"
+
+showDashboard = input.bool(
+     true,
+     "Show Dashboard",
+     group = groupGeneral)
+
+showBackground = input.bool(
+     true,
+     "Show Trend Background",
+     group = groupGeneral)
+
+showLabels = input.bool(
+     true,
+     "Show Entry Labels",
+     group = groupGeneral)
+
+//======================================================
+// COLOR SETTINGS
+//======================================================
+
+groupColor = "🎨 Theme"
+
+bullColor = input.color(
+     color.lime,
+     "Bullish Color",
+     group = groupColor)
+
+bearColor = input.color(
+     color.red,
+     "Bearish Color",
+     group = groupColor)
+
+neutralColor = input.color(
+     color.gray,
+     "Neutral Color",
+     group = groupColor)
+
+//======================================================
+// TREND SETTINGS
+//======================================================
+
+groupTrend = "📈 Trend Settings"
+
+maType = input.string(
+    "EMA",
+    "Moving Average Type",
+    options = ["EMA", "SMA", "WMA", "VWMA", "RMA"],
+    group = groupTrend)
+
+fastLength = input.int(
+    50,
+    "Fast MA Length",
+    minval = 1,
+    group = groupTrend)
+
+slowLength = input.int(
+    200,
+    "Slow MA Length",
+    minval = 2,
+    group = groupTrend)
+
+showMA = input.bool(
+    true,
+    "Show Moving Average",
+    group = groupTrend)
+
+//======================================================
+// UTILITY FUNCTIONS
+//======================================================
+
+// Round number
+f_round(_value) =>
+    math.round(_value * 100.0) / 100.0
+
+//======================================================
+// CORE CONSTANTS
+//======================================================
+
+// Trend State
+TREND_BULL = 1
+TREND_SIDEWAYS = 0
+TREND_BEAR = -1
+
+// Signal State
+SIGNAL_NONE = 0
+SIGNAL_BUY = 1
+SIGNAL_SELL = -1
+
+// Market Phase
+PHASE_TREND = 1
+PHASE_RANGE = 0
+
+//======================================================
+// MOVING AVERAGE ENGINE
+//======================================================
+
+f_getMA(_source, _length, _type) =>
+
+    float ma = na
+
+    switch _type
+        "EMA"  => ma := ta.ema(_source, _length)
+        "SMA"  => ma := ta.sma(_source, _length)
+        "WMA"  => ma := ta.wma(_source, _length)
+        "VWMA" => ma := ta.vwma(_source, _length)
+        "RMA"  => ma := ta.rma(_source, _length)
+
+    ma
+
+//======================================================
+// TREND ENGINE
+//======================================================
+
+fastMA = f_getMA(close, fastLength, maType)
+slowMA = f_getMA(close, slowLength, maType)
+
+trendBullish = fastMA > slowMA
+trendBearish = fastMA < slowMA
+
+trendColor =
+     trendBullish ? bullColor :
+     trendBearish ? bearColor :
+     neutralColor
+
+plot(
+    showMA ? fastMA : na,
+    title = "Fast MA",
+    color = bullColor,
+    linewidth = 2)
+
+plot(
+    showMA ? slowMA : na,
+    title = "Slow MA",
+    color = bearColor,
+    linewidth = 2)
+
+trendState =
+     trendBullish ? TREND_BULL :
+     trendBearish ? TREND_BEAR :
+     TREND_SIDEWAYS
+
+marketPhase =
+     math.abs(fastMA - slowMA) > ta.atr(14) * 0.2 ?
+     PHASE_TREND :
+     PHASE_RANGE
+
+confidence = 0
+
+confidence += trendBullish ? 25 : 0
+confidence += trendBearish ? 25 : 0
+
+confidence += marketPhase == PHASE_TREND ? 15 : 0
+
+//======================================================
+// DASHBOARD ENGINE
+//======================================================
+
+trendText =
+     trendBullish ? "Bullish" :
+     trendBearish ? "Bearish" :
+     "Sideways"
+
+statusText =
+     trendBullish ? "BUY ONLY" :
+     trendBearish ? "SELL ONLY" :
+     "NO TRADE"
+
+marketText =
+     marketPhase == PHASE_TREND ? "Trending" : "Range"
+
+var table dashboard = table.new(
+     position.top_right,
+     2,
+     8,
+     border_width = 1)
+
+if barstate.islast and showDashboard
+
+    // Title
+    table.cell(dashboard, 0, 0, "Falcon AI")
+    table.cell(dashboard, 1, 0, "v0.1.0")
+
+    // Trend
+    table.cell(dashboard, 0, 1, "Trend")
+    table.cell(
+        dashboard,
+        1,
+        1,
+        trendText,
+        text_color = trendColor)
+
+    // Market
+    table.cell(dashboard, 0, 2, "Market")
+    table.cell(
+        dashboard,
+        1,
+        2,
+        marketText)
+
+    // Confidence
+    table.cell(dashboard, 0, 3, "Confidence")
+    table.cell(
+        dashboard,
+        1,
+        3,
+        str.tostring(confidence) + "%")
+
+    // Moving Average Type
+    table.cell(dashboard, 0, 4, "MA Type")
+    table.cell(
+        dashboard,
+        1,
+        4,
+        maType)
+
+    // Fast MA
+    table.cell(dashboard, 0, 5, "Fast MA")
+    table.cell(
+        dashboard,
+        1,
+        5,
+        str.tostring(f_round(fastMA)))
+
+    // Slow MA
+    table.cell(dashboard, 0, 6, "Slow MA")
+    table.cell(
+        dashboard,
+        1,
+        6,
+        str.tostring(f_round(slowMA)))
+
+    // Status
+    table.cell(dashboard, 0, 7, "Status")
+    table.cell(
+        dashboard,
+        1,
+        7,
+        statusText,
+        text_color = trendColor)
