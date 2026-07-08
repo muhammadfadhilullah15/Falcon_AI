@@ -89,6 +89,26 @@ showMA = input.bool(
     "Show Moving Average",
     group = groupTrend)
 
+// ADX Settings
+adxLength = input.int(
+    14,
+    "ADX Length",
+    minval = 5,
+    group = groupTrend)
+
+// ATR Settings
+atrLength = input.int(
+    14,
+    "ATR Length",
+    minval = 5,
+    group = groupTrend)
+
+// Higher Time Frame
+htfTF = input.timeframe(
+    "240",
+    "Higher Timeframe",
+    group = groupTrend)
+
 //======================================================
 // UTILITY FUNCTIONS
 //======================================================
@@ -115,6 +135,13 @@ SIGNAL_SELL = -1
 PHASE_TREND = 1
 PHASE_RANGE = 0
 
+// Score Weight
+TREND_SCORE = 25
+MARKET_SCORE = 15
+HTF_SCORE = 20
+ADX_SCORE = 20
+ATR_SCORE = 10
+
 //======================================================
 // MOVING AVERAGE ENGINE
 //======================================================
@@ -131,7 +158,6 @@ f_getMA(_source, _length, _type) =>
         "RMA"  => ma := ta.rma(_source, _length)
 
     ma
-
 //======================================================
 // TREND ENGINE
 //======================================================
@@ -139,14 +165,25 @@ f_getMA(_source, _length, _type) =>
 fastMA = f_getMA(close, fastLength, maType)
 slowMA = f_getMA(close, slowLength, maType)
 
+// ATR
+atrValue = ta.atr(atrLength)
+atrAverage = ta.sma(atrValue, atrLength)
+
+// Trend Direction
 trendBullish = fastMA > slowMA
 trendBearish = fastMA < slowMA
 
+trendState =
+     trendBullish ? TREND_BULL :
+     trendBearish ? TREND_BEAR :
+     TREND_SIDEWAYS
+
 trendColor =
-     trendBullish ? bullColor :
-     trendBearish ? bearColor :
+     trendState == TREND_BULL ? bullColor :
+     trendState == TREND_BEAR ? bearColor :
      neutralColor
 
+// Plot Moving Average
 plot(
     showMA ? fastMA : na,
     title = "Fast MA",
@@ -159,44 +196,47 @@ plot(
     color = bearColor,
     linewidth = 2)
 
-trendState =
-     trendBullish ? TREND_BULL :
-     trendBearish ? TREND_BEAR :
-     TREND_SIDEWAYS
-
+// Market Phase
 marketPhase =
-     math.abs(fastMA - slowMA) > ta.atr(14) * 0.2 ?
+     math.abs(fastMA - slowMA) > atrValue * 0.2 ?
      PHASE_TREND :
      PHASE_RANGE
 
-confidence = 0
+// ATR Volatility
+volatilityText =
+     atrValue > atrAverage * 1.3 ? "High" :
+     atrValue < atrAverage * 0.7 ? "Low" :
+     "Normal"
 
-confidence += trendBullish ? 25 : 0
-confidence += trendBearish ? 25 : 0
+// Confidence Score
+int confidence = 0
 
-confidence += marketPhase == PHASE_TREND ? 15 : 0
+confidence += trendState != TREND_SIDEWAYS ? TREND_SCORE : 0
+confidence += marketPhase == PHASE_TREND ? MARKET_SCORE : 0
 
 //======================================================
 // DASHBOARD ENGINE
 //======================================================
 
 trendText =
-     trendBullish ? "Bullish" :
-     trendBearish ? "Bearish" :
+     trendState == TREND_BULL ? "Bullish" :
+     trendState == TREND_BEAR ? "Bearish" :
      "Sideways"
 
 statusText =
-     trendBullish ? "BUY ONLY" :
-     trendBearish ? "SELL ONLY" :
+     trendState == TREND_BULL ? "BUY ONLY" :
+     trendState == TREND_BEAR ? "SELL ONLY" :
      "NO TRADE"
 
 marketText =
-     marketPhase == PHASE_TREND ? "Trending" : "Range"
+     marketPhase == PHASE_TREND ?
+     "Trending" :
+     "Range"
 
 var table dashboard = table.new(
      position.top_right,
      2,
-     8,
+     10,
      border_width = 1)
 
 if barstate.islast and showDashboard
@@ -222,43 +262,59 @@ if barstate.islast and showDashboard
         2,
         marketText)
 
-    // Confidence
-    table.cell(dashboard, 0, 3, "Confidence")
+    // Volatility
+    table.cell(dashboard, 0, 3, "Volatility")
     table.cell(
         dashboard,
         1,
         3,
-        str.tostring(confidence) + "%")
+        volatilityText)
 
-    // Moving Average Type
-    table.cell(dashboard, 0, 4, "MA Type")
+    // Confidence
+    table.cell(dashboard, 0, 4, "Confidence")
     table.cell(
         dashboard,
         1,
         4,
-        maType)
+        str.tostring(confidence) + "%")
 
-    // Fast MA
-    table.cell(dashboard, 0, 5, "Fast MA")
+    // MA Type
+    table.cell(dashboard, 0, 5, "MA Type")
     table.cell(
         dashboard,
         1,
         5,
-        str.tostring(f_round(fastMA)))
+        maType)
 
-    // Slow MA
-    table.cell(dashboard, 0, 6, "Slow MA")
+    // Fast MA
+    table.cell(dashboard, 0, 6, "Fast MA")
     table.cell(
         dashboard,
         1,
         6,
-        str.tostring(f_round(slowMA)))
+        str.tostring(f_round(fastMA)))
 
-    // Status
-    table.cell(dashboard, 0, 7, "Status")
+    // Slow MA
+    table.cell(dashboard, 0, 7, "Slow MA")
     table.cell(
         dashboard,
         1,
         7,
+        str.tostring(f_round(slowMA)))
+
+    // ATR
+    table.cell(dashboard, 0, 8, "ATR")
+    table.cell(
+        dashboard,
+        1,
+        8,
+        str.tostring(f_round(atrValue)))
+
+    // Status
+    table.cell(dashboard, 0, 9, "Status")
+    table.cell(
+        dashboard,
+        1,
+        9,
         statusText,
         text_color = trendColor)
