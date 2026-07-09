@@ -10,59 +10,67 @@ indicator(
 
 //======================================================
 // FALCON AI SMART MONEY SUITE
-// Version : 0.1.0 Alpha
+// Version : 0.2.0
 // Author  : Muhammad Fadhilullah & ChatGPT
 //======================================================
+
+
 
 //======================================================
 // INPUT SECTION
 //======================================================
 
-//======================================================
+
+
+//------------------------------------------------------
 // GENERAL SETTINGS
-//======================================================
+//------------------------------------------------------
 
 groupGeneral = "⚙️ General Settings"
 
 showDashboard = input.bool(
-     true,
-     "Show Dashboard",
-     group = groupGeneral)
+    true,
+    "Show Dashboard",
+    group = groupGeneral)
 
 showBackground = input.bool(
-     true,
-     "Show Trend Background",
-     group = groupGeneral)
+    true,
+    "Show Trend Background",
+    group = groupGeneral)
 
 showLabels = input.bool(
-     true,
-     "Show Entry Labels",
-     group = groupGeneral)
+    true,
+    "Show Entry Labels",
+    group = groupGeneral)
 
-//======================================================
+
+
+//------------------------------------------------------
 // COLOR SETTINGS
-//======================================================
+//------------------------------------------------------
 
 groupColor = "🎨 Theme"
 
 bullColor = input.color(
-     color.lime,
-     "Bullish Color",
-     group = groupColor)
+    color.lime,
+    "Bullish Color",
+    group = groupColor)
 
 bearColor = input.color(
-     color.red,
-     "Bearish Color",
-     group = groupColor)
+    color.red,
+    "Bearish Color",
+    group = groupColor)
 
 neutralColor = input.color(
-     color.gray,
-     "Neutral Color",
-     group = groupColor)
+    color.gray,
+    "Neutral Color",
+    group = groupColor)
 
-//======================================================
+
+
+//------------------------------------------------------
 // TREND SETTINGS
-//======================================================
+//------------------------------------------------------
 
 groupTrend = "📈 Trend Settings"
 
@@ -89,164 +97,491 @@ showMA = input.bool(
     "Show Moving Average",
     group = groupTrend)
 
-// ADX Settings
 adxLength = input.int(
     14,
     "ADX Length",
     minval = 5,
     group = groupTrend)
 
-// ATR Settings
 atrLength = input.int(
     14,
     "ATR Length",
     minval = 5,
     group = groupTrend)
 
-// Higher Time Frame
-htfTF = input.timeframe(
-    "240",
-    "Higher Timeframe",
-    group = groupTrend)
-
 //======================================================
-// UTILITY FUNCTIONS
+// PIVOT SETTINGS
 //======================================================
 
-// Round number
-f_round(_value) =>
-    math.round(_value * 100.0) / 100.0
+groupPivot = "📍 Pivot Settings"
+
+showPivot = input.bool(
+    true,
+    "Show Pivot",
+    group = groupPivot)
+
+pivotLeft = input.int(
+    5,
+    "Pivot Left",
+    minval = 1,
+    group = groupPivot)
+
+pivotRight = input.int(
+    5,
+    "Pivot Right",
+    minval = 1,
+    group = groupPivot)
+
+//======================================================
+// PIVOT FUNCTIONS
+//======================================================
+
+// Pivot High
+f_getPivotHigh(_left, _right) =>
+    ta.pivothigh(high, _left, _right)
+
+// Pivot Low
+f_getPivotLow(_left, _right) =>
+    ta.pivotlow(low, _left, _right)
 
 //======================================================
 // CORE CONSTANTS
 //======================================================
 
-// Trend State
+
+
+//------------------------------------------------------
+// TREND STATE
+//------------------------------------------------------
+
 TREND_BULL = 1
 TREND_SIDEWAYS = 0
 TREND_BEAR = -1
 
-// Signal State
+
+
+//------------------------------------------------------
+// SIGNAL STATE
+//------------------------------------------------------
+
 SIGNAL_NONE = 0
 SIGNAL_BUY = 1
 SIGNAL_SELL = -1
 
-// Market Phase
+
+
+//------------------------------------------------------
+// MARKET PHASE
+//------------------------------------------------------
+
 PHASE_TREND = 1
 PHASE_RANGE = 0
 
-// Score Weight
+
+
+//------------------------------------------------------
+// CONFIDENCE SCORE
+//------------------------------------------------------
+
 TREND_SCORE = 25
 MARKET_SCORE = 15
 HTF_SCORE = 20
 ADX_SCORE = 20
 ATR_SCORE = 10
 
+
+
 //======================================================
-// MOVING AVERAGE ENGINE
+// UTILITY FUNCTIONS
 //======================================================
 
-f_getMA(_source, _length, _type) =>
+
+
+//------------------------------------------------------
+// ROUND NUMBER
+//------------------------------------------------------
+
+f_round(_value) =>
+    math.round(_value*100.0)/100.0
+
+
+
+//======================================================
+// MOVING AVERAGE FUNCTIONS
+//======================================================
+
+
+
+f_getMA(_source,_length,_type) =>
 
     float ma = na
 
     switch _type
-        "EMA"  => ma := ta.ema(_source, _length)
-        "SMA"  => ma := ta.sma(_source, _length)
-        "WMA"  => ma := ta.wma(_source, _length)
-        "VWMA" => ma := ta.vwma(_source, _length)
-        "RMA"  => ma := ta.rma(_source, _length)
+        "EMA"  => ma := ta.ema(_source,_length)
+        "SMA"  => ma := ta.sma(_source,_length)
+        "WMA"  => ma := ta.wma(_source,_length)
+        "VWMA" => ma := ta.vwma(_source,_length)
+        "RMA"  => ma := ta.rma(_source,_length)
 
     ma
+
+
+
+//======================================================
+// TREND FUNCTIONS
+//======================================================
+
+
+
+f_getTrend(_fastMA,_slowMA)=>
+
+    int state = TREND_SIDEWAYS
+
+    if _fastMA > _slowMA
+        state := TREND_BULL
+
+    else if _fastMA < _slowMA
+        state := TREND_BEAR
+
+    state
+
+//======================================================
+// HIGHER TIMEFRAME FUNCTIONS
+//======================================================
+
+//------------------------------------------------------
+// AUTO HIGHER TIMEFRAME
+//------------------------------------------------------
+
+f_getHTF(_tf)=>
+
+    switch _tf
+        "1"   => "5"
+        "3"   => "15"
+        "5"   => "15"
+        "15"  => "60"
+        "30"  => "240"
+        "45"  => "240"
+        "60"  => "240"
+        "120" => "D"
+        "240" => "D"
+        "D"   => "W"
+        "W"   => "M"
+        => "D"
+    
+
+//======================================================
+// VOLATILITY FUNCTIONS
+//======================================================
+
+//------------------------------------------------------
+// ATR VOLATILITY
+//------------------------------------------------------
+
+f_getVolatility(_atr, _avg) =>
+
+    string volatility = "Normal"
+
+    if _atr > _avg * 1.3
+        volatility := "High"
+
+    else if _atr < _avg * 0.7
+        volatility := "Low"
+
+    volatility
+
+
+
+//======================================================
+// ADX FUNCTIONS
+//======================================================
+
+//------------------------------------------------------
+// ADX STRENGTH
+//------------------------------------------------------
+
+f_getADXStrength(_adx) =>
+
+    string strength = "Weak"
+
+    if _adx >= 30
+        strength := "Strong"
+
+    else if _adx >= 20
+        strength := "Moderate"
+
+    strength
+
+
+
+//======================================================
+// MARKET FUNCTIONS
+//======================================================
+
+//------------------------------------------------------ta
+// MARKET PHASE
+//------------------------------------------------------
+
+f_getMarketPhase(_fastMA, _slowMA, _atr) =>
+
+    int phase = PHASE_RANGE
+
+    if math.abs(_fastMA - _slowMA) > _atr * 0.2
+        phase := PHASE_TREND
+
+    phase
+
+
+
+//------------------------------------------------------
+// MARKET TEXT
+//------------------------------------------------------
+
+f_getMarketText(_marketPhase) =>
+
+    string result = "Range"
+
+    if _marketPhase == PHASE_TREND
+        result := "Trending"
+
+    result
+
+//======================================================
+// CONFIDENCE FUNCTIONS
+//======================================================
+
+//------------------------------------------------------
+// CONFIDENCE SCORE
+//------------------------------------------------------
+
+f_getConfidence(
+    _trendState,
+    _marketPhase,
+    _adx,
+    _htfBull,
+    _htfBear)=>
+
+    int score = 0
+
+    // Trend
+    if _trendState != TREND_SIDEWAYS
+        score += TREND_SCORE
+
+    // Market
+    if _marketPhase == PHASE_TREND
+        score += MARKET_SCORE
+
+    // ADX
+    if _adx >= 20
+        score += ADX_SCORE
+
+    // HTF Confirmation
+    if _trendState == TREND_BULL and _htfBull
+        score += HTF_SCORE
+
+    if _trendState == TREND_BEAR and _htfBear
+        score += HTF_SCORE
+
+    score
+
+//======================================================
+// CORE ENGINE
+//======================================================
+
+
+
 //======================================================
 // TREND ENGINE
 //======================================================
 
-fastMA = f_getMA(close, fastLength, maType)
-slowMA = f_getMA(close, slowLength, maType)
+// Moving Average
 
-// ATR
-atrValue = ta.atr(atrLength)
-atrAverage = ta.sma(atrValue, atrLength)
+fastMA =
+    f_getMA(
+        close,
+        fastLength,
+        maType)
 
-// Trend Direction
-trendBullish = fastMA > slowMA
-trendBearish = fastMA < slowMA
+slowMA =
+    f_getMA(
+        close,
+        slowLength,
+        maType)
+
+
+// Trend
 
 trendState =
-     trendBullish ? TREND_BULL :
-     trendBearish ? TREND_BEAR :
-     TREND_SIDEWAYS
+    f_getTrend(
+        fastMA,
+        slowMA)
+
+trendBullish =
+    trendState == TREND_BULL
+
+trendBearish =
+    trendState == TREND_BEAR
+
+
+// Trend Color
 
 trendColor =
      trendState == TREND_BULL ? bullColor :
      trendState == TREND_BEAR ? bearColor :
      neutralColor
 
-// Plot Moving Average
-plot(
-    showMA ? fastMA : na,
-    title = "Fast MA",
-    color = bullColor,
-    linewidth = 2)
 
-plot(
-    showMA ? slowMA : na,
-    title = "Slow MA",
-    color = bearColor,
-    linewidth = 2)
-
-// Market Phase
-marketPhase =
-     math.abs(fastMA - slowMA) > atrValue * 0.2 ?
-     PHASE_TREND :
-     PHASE_RANGE
-
-// ATR Volatility
-volatilityText =
-     atrValue > atrAverage * 1.3 ? "High" :
-     atrValue < atrAverage * 0.7 ? "Low" :
-     "Normal"
-
-// Confidence Score
-int confidence = 0
-
-confidence += trendState != TREND_SIDEWAYS ? TREND_SCORE : 0
-confidence += marketPhase == PHASE_TREND ? MARKET_SCORE : 0
-
-//======================================================
-// DASHBOARD ENGINE
-//======================================================
+// Trend Text
 
 trendText =
      trendState == TREND_BULL ? "Bullish" :
      trendState == TREND_BEAR ? "Bearish" :
      "Sideways"
 
+
+// Status
+
 statusText =
      trendState == TREND_BULL ? "BUY ONLY" :
      trendState == TREND_BEAR ? "SELL ONLY" :
      "NO TRADE"
 
-marketText =
-     marketPhase == PHASE_TREND ?
-     "Trending" :
-     "Range"
 
-var table dashboard = table.new(
-     position.top_right,
-     2,
-     10,
-     border_width = 1)
+// Plot
+
+plot(
+    showMA ? fastMA : na,
+    title="Fast MA",
+    color=bullColor,
+    linewidth=2)
+
+plot(
+    showMA ? slowMA : na,
+    title="Slow MA",
+    color=bearColor,
+    linewidth=2)
+
+
+
+//======================================================
+// HIGHER TIMEFRAME ENGINE
+//======================================================
+
+autoHTF =
+    f_getHTF(timeframe.period)
+
+htfFastMA =
+    request.security(
+        syminfo.tickerid,
+        autoHTF,
+        f_getMA(close,fastLength,maType))
+
+htfSlowMA =
+    request.security(
+        syminfo.tickerid,
+        autoHTF,
+        f_getMA(close,slowLength,maType))
+
+
+htfBullish =
+    htfFastMA > htfSlowMA
+
+htfBearish =
+    htfFastMA < htfSlowMA
+
+
+htfTrendText =
+     htfBullish ? "Bullish" :
+     htfBearish ? "Bearish" :
+     "Sideways"
+
+
+
+//======================================================
+// ATR ENGINE
+//======================================================
+
+atrValue =
+    ta.atr(atrLength)
+
+atrAverage =
+    ta.sma(
+        atrValue,
+        atrLength)
+
+volatilityText =
+    f_getVolatility(
+        atrValue,
+        atrAverage)
+
+
+
+//======================================================
+// ADX ENGINE
+//======================================================
+
+[plusDI, minusDI, adxValue] =
+    ta.dmi(adxLength, adxLength)
+
+adxStrength =
+    f_getADXStrength(
+        adxValue)
+
+
+
+//======================================================
+// MARKET ENGINE
+//======================================================
+
+marketPhase =
+    f_getMarketPhase(
+        fastMA,
+        slowMA,
+        atrValue)
+
+marketText =
+    f_getMarketText(
+        marketPhase)
+
+
+
+//======================================================
+// CONFIDENCE ENGINE
+//======================================================
+
+confidence =
+    f_getConfidence(
+        trendState,
+        marketPhase,
+        adxValue,
+        htfBullish,
+        htfBearish)
+
+//======================================================
+// DASHBOARD ENGINE
+//======================================================
+
+var table dashboard =
+    table.new(
+        position.top_right,
+        2,
+        12,
+        border_width = 1)
 
 if barstate.islast and showDashboard
 
-    // Title
-    table.cell(dashboard, 0, 0, "Falcon AI")
-    table.cell(dashboard, 1, 0, "v0.1.0")
+    //--------------------------------------------------
+    // TITLE
+    //--------------------------------------------------
 
-    // Trend
-    table.cell(dashboard, 0, 1, "Trend")
+    table.cell(dashboard,0,0,"Falcon AI")
+    table.cell(dashboard,1,0,"v0.2.0")
+
+    //--------------------------------------------------
+    // TREND
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,1,"Trend")
     table.cell(
         dashboard,
         1,
@@ -254,67 +589,214 @@ if barstate.islast and showDashboard
         trendText,
         text_color = trendColor)
 
-    // Market
-    table.cell(dashboard, 0, 2, "Market")
+    //--------------------------------------------------
+    // MARKET
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,2,"Market")
     table.cell(
         dashboard,
         1,
         2,
         marketText)
 
-    // Volatility
-    table.cell(dashboard, 0, 3, "Volatility")
+    //--------------------------------------------------
+    // VOLATILITY
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,3,"Volatility")
     table.cell(
         dashboard,
         1,
         3,
         volatilityText)
 
-    // Confidence
-    table.cell(dashboard, 0, 4, "Confidence")
+    //--------------------------------------------------
+    // ADX
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,4,"ADX")
     table.cell(
         dashboard,
         1,
         4,
-        str.tostring(confidence) + "%")
+        adxStrength + " (" +
+        str.tostring(f_round(adxValue)) + ")")
 
-    // MA Type
-    table.cell(dashboard, 0, 5, "MA Type")
+    //--------------------------------------------------
+    // HTF
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,5,"HTF")
     table.cell(
         dashboard,
         1,
         5,
-        maType)
+        htfTrendText)
 
-    // Fast MA
-    table.cell(dashboard, 0, 6, "Fast MA")
+    //--------------------------------------------------
+    // CONFIDENCE
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,6,"Confidence")
     table.cell(
         dashboard,
         1,
         6,
-        str.tostring(f_round(fastMA)))
+        str.tostring(confidence) + "%")
 
-    // Slow MA
-    table.cell(dashboard, 0, 7, "Slow MA")
+    //--------------------------------------------------
+    // MA TYPE
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,7,"MA")
     table.cell(
         dashboard,
         1,
         7,
-        str.tostring(f_round(slowMA)))
+        maType)
 
-    // ATR
-    table.cell(dashboard, 0, 8, "ATR")
+    //--------------------------------------------------
+    // FAST MA
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,8,"Fast MA")
     table.cell(
         dashboard,
         1,
         8,
-        str.tostring(f_round(atrValue)))
+        str.tostring(f_round(fastMA)))
 
-    // Status
-    table.cell(dashboard, 0, 9, "Status")
+    //--------------------------------------------------
+    // SLOW MA
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,9,"Slow MA")
     table.cell(
         dashboard,
         1,
         9,
+        str.tostring(f_round(slowMA)))
+
+    //--------------------------------------------------
+    // ATR
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,10,"ATR")
+    table.cell(
+        dashboard,
+        1,
+        10,
+        str.tostring(f_round(atrValue)))
+
+    //--------------------------------------------------
+    // STATUS
+    //--------------------------------------------------
+
+    table.cell(dashboard,0,11,"Status")
+    table.cell(
+        dashboard,
+        1,
+        11,
         statusText,
         text_color = trendColor)
+
+
+//======================================================
+// PIVOT ENGINE
+//======================================================
+
+pivotHigh = f_getPivotHigh(
+    pivotLeft,
+    pivotRight)
+
+pivotLow = f_getPivotLow(
+    pivotLeft,
+    pivotRight)
+
+plotshape(
+    showPivot and not na(pivotHigh),
+    title = "Pivot High",
+    style = shape.triangledown,
+    location = location.abovebar,
+    color = bearColor,
+    size = size.tiny,
+    offset = -pivotRight)
+
+plotshape(
+    showPivot and not na(pivotLow),
+    title = "Pivot Low",
+    style = shape.triangleup,
+    location = location.belowbar,
+    color = bullColor,
+    size = size.tiny,
+    offset = -pivotRight)
+
+
+//------------------------------------------------------
+// Swing Engine
+//------------------------------------------------------
+
+// TODO
+// Swing High
+// Swing Low
+
+
+
+//------------------------------------------------------
+// Market Structure Engine
+//------------------------------------------------------
+
+// TODO
+// HH
+// HL
+// LH
+// LL
+
+
+
+//------------------------------------------------------
+// BOS Engine
+//------------------------------------------------------
+
+// TODO
+// Break Of Structure
+
+
+
+//------------------------------------------------------
+// CHoCH Engine
+//------------------------------------------------------
+
+// TODO
+// Change Of Character
+
+
+
+//------------------------------------------------------
+// Liquidity Engine
+//------------------------------------------------------
+
+// TODO
+// Internal Liquidity
+// External Liquidity
+
+
+
+//------------------------------------------------------
+// Fair Value Gap Engine
+//------------------------------------------------------
+
+// TODO
+// Bullish FVG
+// Bearish FVG
+
+
+
+//------------------------------------------------------
+// Order Block Engine
+//------------------------------------------------------
+
+// TODO
+// Bullish OB
+// Bearish OB
